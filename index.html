@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Superior Group of Colleges Kabirwala</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Animation Styles -->
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        .animate-fade-in-up { animation: fadeInUp 0.5s ease-out; }
+        .pattern-grid-lg {
+            background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        html { scroll-behavior: smooth; }
+        
+        /* Loading Spinner */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #002147;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Print Styles */
+        @media print {
+            .no-print { display: none; }
+            .print-only { display: block; }
+        }
+    </style>
+
+    <!-- Error Handler -->
+    <script>
+        window.onerror = function(msg, url, line, col, error) {
+            console.error("Global Error:", msg, url, line);
+            return false;
+        };
+    </script>
+
+    <!-- Import Map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
+            "firebase/auth": "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js",
+            "firebase/firestore": "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js"
+        }
+    }
+    </script>
+
+    <!-- Babel for JSX processing -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-[#e8f5e9]">
+    <div id="root">
+        <div style="height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #002147;">
+            <div class="loader"></div>
+            <h2 class="text-xl font-bold">Loading Superior College Portal...</h2>
+        </div>
+    </div>
+
+    <!-- Main Application Script -->
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { initializeApp } from "firebase/app";
+        import { 
+            getAuth, signInWithCustomToken, signInAnonymously, 
+            onAuthStateChanged, signOut 
+        } from "firebase/auth";
+        import { 
+            getFirestore, collection, addDoc, onSnapshot, 
+            query, orderBy, deleteDoc, doc, serverTimestamp 
+        } from "firebase/firestore";
+
+        // --- INTERNAL ICON DEFINITIONS ---
+        const Icons = {
+            Home: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+            BookOpen: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>,
+            Users: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+            Shield: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+            GraduationCap: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>,
+            Phone: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>,
+            MapPin: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>,
+            Menu: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>,
+            X: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>,
+            ChevronRight: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>,
+            UserPlus: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>,
+            Table: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>,
+            LogOut: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>,
+            Trash2: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>,
+            Search: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>,
+            CheckCircle: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+            Printer: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+        };
+
+        const { 
+            Home, BookOpen, Users, Shield, GraduationCap, Phone, MapPin, 
+            Menu, X, ChevronRight, UserPlus, Table, LogOut, Trash2, Search, CheckCircle, Printer
+        } = Icons;
+
+        // --- Firebase Configuration ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : { apiKey: "demo", authDomain: "demo", projectId: "demo" };
+            
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // --- Main App Component ---
+        function App() {
+            const [user, setUser] = useState(null);
+            const [view, setView] = useState('home'); // home, register, success, admin, admin-dashboard, admin-register
+            const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+            const [notification, setNotification] = useState(null);
+            const [lastSubmittedData, setLastSubmittedData] = useState(null); // Data for Success Screen
+
+            // Authentication Setup
+            useEffect(() => {
+                const initAuth = async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    } catch (error) {
+                        console.error("Auth Error:", error);
+                    }
+                };
+                initAuth();
+                const unsubscribe = onAuthStateChanged(auth, setUser);
+                return () => unsubscribe();
+            }, []);
+
+            const showNotification = (message, type = 'success') => {
+                setNotification({ message, type });
+                setTimeout(() => setNotification(null), 3000);
+            };
+
+            const scrollToPrograms = () => {
+                if (view !== 'home') {
+                    setView('home');
+                    setTimeout(() => {
+                        document.getElementById('programs-section')?.scrollIntoView({ behavior: 'smooth' });
+                    }, 100);
+                } else {
+                    document.getElementById('programs-section')?.scrollIntoView({ behavior: 'smooth' });
+                }
+            };
+
+            // --- Views ---
+            const renderView = () => {
+                switch(view) {
+                    case 'home': return <LandingPage setView={setView} scrollToPrograms={scrollToPrograms} />;
+                    case 'register': return <StudentRegistration showNotification={showNotification} setView={setView} setLastSubmittedData={setLastSubmittedData} user={user} isAdmin={false} />;
+                    case 'admin-register': return <StudentRegistration showNotification={showNotification} setView={setView} setLastSubmittedData={setLastSubmittedData} user={user} isAdmin={true} />;
+                    case 'success': return <RegistrationSuccess data={lastSubmittedData} setView={setView} />;
+                    case 'admin': return <AdminLogin setView={setView} />;
+                    case 'admin-dashboard': return <AdminDashboard showNotification={showNotification} setView={setView} user={user} />;
+                    default: return <LandingPage setView={setView} scrollToPrograms={scrollToPrograms} />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col font-sans text-gray-800">
+                    {/* Navigation Bar (Hidden on print) */}
+                    <nav className="bg-[#002147] text-white shadow-lg sticky top-0 z-50 no-print">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="flex justify-between h-16 items-center">
+                                <div className="flex items-center space-x-2 cursor-pointer" onClick={() => setView('home')}>
+                                    <img 
+                                        src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTRJlFpTF4RaYwtFKGEl9iN4YHYllB4GDhLXA&s" 
+                                        alt="Superior College Kabirwala Logo" 
+                                        className="h-12 w-auto rounded-full bg-white p-1"
+                                    />
+                                    <div className="flex flex-col">
+                                        <span className="font-bold text-xl leading-tight">SUPERIOR</span>
+                                        <span className="text-[10px] text-gray-300 tracking-widest uppercase">Group of Colleges Kabirwala</span>
+                                    </div>
+                                </div>
+                                
+                                {/* Desktop Menu */}
+                                <div className="hidden md:flex space-x-8 items-center">
+                                    <button onClick={() => setView('home')} className={`hover:text-[#D4AF37] transition ${view === 'home' ? 'text-[#D4AF37] font-semibold' : ''}`}>Home</button>
+                                    <button onClick={scrollToPrograms} className="hover:text-[#D4AF37] transition">Programs</button>
+                                    <button onClick={() => setView('register')} className={`px-4 py-2 rounded-md bg-[#D4AF37] text-[#002147] font-bold hover:bg-yellow-500 transition flex items-center gap-2 ${view === 'register' ? 'ring-2 ring-white' : ''}`}>
+                                        <UserPlus size={16} /> Student Portal
+                                    </button>
+                                </div>
+
+                                {/* Mobile Menu Button */}
+                                <div className="md:hidden">
+                                    <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="text-white hover:text-[#D4AF37]">
+                                        {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Mobile Menu Dropdown */}
+                        {mobileMenuOpen && (
+                            <div className="md:hidden bg-[#001835] px-4 pt-2 pb-4 space-y-2 border-t border-gray-700">
+                                <button onClick={() => { setView('home'); setMobileMenuOpen(false); }} className="block w-full text-left py-2 hover:text-[#D4AF37]">Home</button>
+                                <button onClick={() => { scrollToPrograms(); setMobileMenuOpen(false); }} className="block w-full text-left py-2 hover:text-[#D4AF37]">Programs</button>
+                                <button onClick={() => { setView('register'); setMobileMenuOpen(false); }} className="block w-full text-left py-2 hover:text-[#D4AF37]">Apply Online</button>
+                            </div>
+                        )}
+                    </nav>
+
+                    {/* Main Content Area */}
+                    <main className="flex-grow">
+                        {renderView()}
+                    </main>
+
+                    {/* Footer (Hidden on print) */}
+                    <footer className="bg-[#002147] text-white pt-10 pb-6 no-print">
+                        <div className="max-w-7xl mx-auto px-4 grid md:grid-cols-3 gap-8 mb-8">
+                            <div>
+                                <div className="flex items-center space-x-2 mb-4">
+                                    <GraduationCap className="h-6 w-6 text-[#D4AF37]" />
+                                    <span className="font-bold text-lg">SUPERIOR KABIRWALA</span>
+                                </div>
+                                <p className="text-gray-400 text-sm">Empowering the youth of Kabirwala with world-class education and values.</p>
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-[#D4AF37] mb-4">Contact Us</h3>
+                                <div className="space-y-2 text-sm text-gray-300">
+                                    <p className="flex items-center gap-2"><MapPin size={16} /> Main Multan Road, Kabirwala</p>
+                                    <p className="flex items-center gap-2"><Phone size={16} /> 065-24XXXXX</p>
+                                </div>
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-[#D4AF37] mb-4">Quick Links</h3>
+                                <div className="space-y-2 text-sm text-gray-300">
+                                    <button onClick={() => setView('register')} className="hover:text-white block">Admissions</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="text-center text-gray-500 text-xs border-t border-gray-800 pt-4">
+                            &copy; 2024 Superior Group of Colleges Kabirwala. <button onClick={() => setView('admin')} className="hover:text-[#D4AF37] transition">Developed by Hammad & Haseeb</button>
+                        </div>
+                    </footer>
+
+                    {/* Notifications */}
+                    {notification && (
+                        <div className={`fixed bottom-4 right-4 px-6 py-3 rounded shadow-lg text-white animate-fade-in-up z-50 ${
+                            notification.type === 'error' ? 'bg-red-600' : 'bg-green-600'
+                        }`}>
+                            {notification.message}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // --- Component: Landing Page ---
+        function LandingPage({ setView, scrollToPrograms }) {
+            return (
+                <div className="animate-fade-in">
+                    {/* Hero Section */}
+                    <div className="relative bg-[#002147] text-white py-20 px-4">
+                        <div className="absolute inset-0 bg-blue-900 opacity-50 pattern-grid-lg"></div>
+                        <div className="relative max-w-4xl mx-auto text-center space-y-6">
+                            <span className="text-[#D4AF37] font-semibold tracking-wider uppercase text-sm">The Symbol of Success</span>
+                            <h1 className="text-4xl md:text-6xl font-bold leading-tight">
+                                Welcome to <span className="text-[#D4AF37]">Superior</span> College Kabirwala
+                            </h1>
+                            <p className="text-lg md:text-xl text-gray-200 max-w-2xl mx-auto">
+                                Join the largest educational network in Pakistan. We build character and careers through academic excellence.
+                            </p>
+                            <div className="pt-6 flex flex-col sm:flex-row justify-center gap-4">
+                                <button 
+                                    onClick={() => setView('register')}
+                                    className="bg-[#D4AF37] text-[#002147] font-bold py-3 px-8 rounded hover:bg-yellow-500 transition shadow-lg transform hover:-translate-y-1"
+                                >
+                                    Apply Now
+                                </button>
+                                <button onClick={scrollToPrograms} className="border border-white text-white font-bold py-3 px-8 rounded hover:bg-white/10 transition">
+                                    View Programs
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Stats Section */}
+                    <div className="bg-white py-10 shadow-sm relative -mt-8 mx-4 md:mx-auto max-w-5xl rounded-lg grid grid-cols-2 md:grid-cols-4 gap-4 text-center z-10">
+                        {[
+                            { icon: Users, label: "Students", val: "2000+" },
+                            { icon: BookOpen, label: "Programs", val: "12+" },
+                            { icon: Shield, label: "Positions", val: "Top 3" },
+                            { icon: GraduationCap, label: "Alumni", val: "5000+" }
+                        ].map((stat, idx) => (
+                            <div key={idx} className="p-4">
+                                <div className="flex justify-center mb-2 text-[#002147]"><stat.icon size={32} /></div>
+                                <div className="font-bold text-2xl text-[#002147]">{stat.val}</div>
+                                <div className="text-gray-500 text-sm uppercase tracking-wide">{stat.label}</div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Programs Section */}
+                    <div id="programs-section" className="max-w-7xl mx-auto py-16 px-4">
+                        <h2 className="text-3xl font-bold text-[#002147] text-center mb-12">Our Programs</h2>
+                        <div className="grid md:grid-cols-3 gap-8">
+                            {[
+                                { title: "F.Sc Pre-Medical", desc: "For aspiring doctors and medical professionals." },
+                                { title: "F.Sc Pre-Engineering", desc: "For future engineers and architects." },
+                                { title: "ICS", desc: "Computer Science, Physics, and Mathematics." },
+                                { title: "I.Com", desc: "Commerce, Accounting and Business principles." },
+                                { title: "FA / Humanities", desc: "Arts, Civics, and Education." },
+                                { title: "ADP (Associate Degree)", desc: "2-Year degree programs in IT and Commerce." },
+                            ].map((prog, i) => (
+                                <div key={i} className="bg-white p-6 rounded-lg shadow hover:shadow-xl transition border-t-4 border-[#D4AF37] group">
+                                    <h3 className="font-bold text-xl mb-2 text-[#002147] group-hover:text-[#D4AF37] transition">{prog.title}</h3>
+                                    <p className="text-gray-600 mb-4">{prog.desc}</p>
+                                    <button className="text-[#002147] font-semibold flex items-center gap-1 text-sm group-hover:underline">Learn More <ChevronRight size={14}/></button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // --- Component: Student Registration (Reusable for User & Admin) ---
+        function StudentRegistration({ showNotification, setView, setLastSubmittedData, user, isAdmin }) {
+            const [formData, setFormData] = useState({
+                fullName: '',
+                fatherName: '',
+                phone: '',
+                cnic: '',
+                matricMarks: '',
+                program: 'F.Sc Pre-Medical'
+            });
+            const [loading, setLoading] = useState(false);
+            
+            const isReady = user !== null;
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                if (!user) {
+                    showNotification("System is initializing, please try again in a moment.", "error");
+                    return;
+                }
+
+                setLoading(true);
+                try {
+                    const studentsRef = collection(db, 'artifacts', appId, 'public', 'data', 'students');
+                    
+                    const newDocRef = await addDoc(studentsRef, {
+                        ...formData,
+                        status: 'Pending',
+                        submittedAt: serverTimestamp(),
+                        applicantId: user.uid
+                    });
+
+                    // Set data for success view
+                    setLastSubmittedData({
+                        ...formData,
+                        id: newDocRef.id,
+                        submittedAt: new Date().toLocaleDateString()
+                    });
+
+                    showNotification("Registration Successful!");
+                    setFormData({ fullName: '', fatherName: '', phone: '', cnic: '', matricMarks: '', program: 'F.Sc Pre-Medical' });
+                    
+                    // Logic: If Admin, go back to dashboard, if User go to Success
+                    if (isAdmin) {
+                        setView('admin-dashboard');
+                    } else {
+                        setView('success');
+                    }
+
+                } catch (error) {
+                    console.error("Error adding document: ", error);
+                    showNotification("Error submitting form. Please try again.", "error");
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="bg-gray-100 py-12 px-4 min-h-[calc(100vh-64px)]">
+                    <div className="max-w-2xl mx-auto bg-white rounded-lg shadow-xl overflow-hidden">
+                        <div className="bg-[#002147] py-6 px-8 flex justify-between items-center">
+                            <div>
+                                <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+                                    <UserPlus /> {isAdmin ? "Add New Student" : "Student Registration Form"}
+                                </h2>
+                                <p className="text-[#D4AF37] text-sm mt-1">{isAdmin ? "Admin Entry Mode" : "Join Session 2024-2026"}</p>
+                            </div>
+                            {isAdmin && (
+                                <button onClick={() => setView('admin-dashboard')} className="text-white hover:text-gray-300">
+                                    <X />
+                                </button>
+                            )}
+                        </div>
+                        
+                        <form onSubmit={handleSubmit} className="p-8 space-y-6">
+                            <div className="grid md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                                    <input 
+                                        required
+                                        type="text" 
+                                        className="w-full border-gray-300 border p-2 rounded focus:ring-2 focus:ring-[#002147] outline-none"
+                                        placeholder="Enter your name"
+                                        value={formData.fullName}
+                                        onChange={(e) => setFormData({...formData, fullName: e.target.value})}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Father's Name</label>
+                                    <input 
+                                        required
+                                        type="text" 
+                                        className="w-full border-gray-300 border p-2 rounded focus:ring-2 focus:ring-[#002147] outline-none"
+                                        placeholder="Enter father's name"
+                                        value={formData.fatherName}
+                                        onChange={(e) => setFormData({...formData, fatherName: e.target.value})}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                                    <input 
+                                        required
+                                        type="tel" 
+                                        className="w-full border-gray-300 border p-2 rounded focus:ring-2 focus:ring-[#002147] outline-none"
+                                        placeholder="0300-1234567"
+                                        value={formData.phone}
+                                        onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">CNIC / B-Form</label>
+                                    <input 
+                                        required
+                                        type="text" 
+                                        className="w-full border-gray-300 border p-2 rounded focus:ring-2 focus:ring-[#002147] outline-none"
+                                        placeholder="36104-XXXXXXX-X"
+                                        value={formData.cnic}
+                                        onChange={(e) => setFormData({...formData, cnic: e.target.value})}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Matric Marks</label>
+                                    <input 
+                                        required
+                                        type="number" 
+                                        className="w-full border-gray-300 border p-2 rounded focus:ring-2 focus:ring-[#002147] outline-none"
+                                        placeholder="Total obtained marks"
+                                        value={formData.matricMarks}
+                                        onChange={(e) => setFormData({...formData, matricMarks: e.target.value})}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Desired Program</label>
+                                    <select 
+                                        className="w-full border-gray-300 border p-2 rounded focus:ring-2 focus:ring-[#002147] outline-none bg-white"
+                                        value={formData.program}
+                                        onChange={(e) => setFormData({...formData, program: e.target.value})}
+                                    >
+                                        <option>F.Sc Pre-Medical</option>
+                                        <option>F.Sc Pre-Engineering</option>
+                                        <option>ICS (Physics)</option>
+                                        <option>ICS (Stats)</option>
+                                        <option>I.Com</option>
+                                        <option>FA Humanities</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
+                                <button type="button" onClick={() => setView(isAdmin ? 'admin-dashboard' : 'home')} className="text-gray-500 hover:text-gray-700">Cancel</button>
+                                <button 
+                                    type="submit" 
+                                    disabled={loading || !isReady}
+                                    className={`bg-[#D4AF37] text-[#002147] font-bold py-2 px-6 rounded shadow hover:bg-yellow-500 transition ${loading || !isReady ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                >
+                                    {loading ? 'Submitting...' : (!isReady ? 'Initializing System...' : (isAdmin ? 'Add Student' : 'Register Now'))}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        // --- Component: Registration Success (Admission Slip) ---
+        function RegistrationSuccess({ data, setView }) {
+            if (!data) return <div className="p-8 text-center">No data found. <button onClick={() => setView('home')} className="text-blue-600 underline">Go Home</button></div>;
+
+            return (
+                <div className="bg-gray-100 min-h-[calc(100vh-64px)] py-12 px-4 flex justify-center items-start">
+                    <div className="bg-white max-w-lg w-full rounded-lg shadow-xl overflow-hidden print:shadow-none print:w-full">
+                        {/* Header */}
+                        <div className="bg-[#002147] p-6 text-center print:bg-white print:text-black print:border-b-2 print:border-black">
+                            <div className="flex justify-center mb-2">
+                                <CheckCircle className="text-[#D4AF37] h-12 w-12 print:hidden" />
+                                <img 
+                                    src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTRJlFpTF4RaYwtFKGEl9iN4YHYllB4GDhLXA&s" 
+                                    className="h-16 w-auto hidden print:block mx-auto"
+                                    alt="Logo"
+                                />
+                            </div>
+                            <h2 className="text-2xl font-bold text-white print:text-black">Registration Successful!</h2>
+                            <p className="text-gray-300 text-sm print:text-gray-600">Admission Application Received</p>
+                        </div>
+
+                        {/* Slip Content */}
+                        <div className="p-8 space-y-4">
+                            <div className="text-center mb-6">
+                                <p className="text-sm text-gray-500">Application ID</p>
+                                <p className="text-xl font-mono font-bold text-[#002147]">{data.id.slice(0,8).toUpperCase()}</p>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4 text-sm border-t border-b border-gray-100 py-4">
+                                <div className="text-gray-500">Student Name:</div>
+                                <div className="font-semibold text-right">{data.fullName}</div>
+                                
+                                <div className="text-gray-500">Father's Name:</div>
+                                <div className="font-semibold text-right">{data.fatherName}</div>
+                                
+                                <div className="text-gray-500">Program:</div>
+                                <div className="font-semibold text-right text-blue-600">{data.program}</div>
+                                
+                                <div className="text-gray-500">Matric Marks:</div>
+                                <div className="font-semibold text-right">{data.matricMarks}</div>
+
+                                <div className="text-gray-500">Date:</div>
+                                <div className="font-semibold text-right">{data.submittedAt}</div>
+                            </div>
+
+                            <div className="bg-yellow-50 p-4 rounded text-xs text-yellow-800 border border-yellow-200 print:hidden">
+                                <p><strong>Note:</strong> Please visit the college administration office with your original documents and this slip ID to confirm your admission.</p>
+                            </div>
+                             <div className="hidden print:block text-xs text-gray-500 text-center mt-8">
+                                <p>This is a computer generated slip. Signature not required.</p>
+                            </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="bg-gray-50 p-6 flex justify-between items-center print:hidden">
+                            <button onClick={() => setView('home')} className="text-gray-600 hover:text-gray-900 font-medium">
+                                Back to Home
+                            </button>
+                            <button onClick={() => window.print()} className="bg-[#002147] text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-blue-900 transition">
+                                <Printer size={16} /> Print Slip
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // --- Component: Admin Login ---
+        function AdminLogin({ setView }) {
+            const [pin, setPin] = useState('');
+            const [error, setError] = useState('');
+
+            const handleLogin = (e) => {
+                e.preventDefault();
+                if (pin === '1234') {
+                    setView('admin-dashboard');
+                } else {
+                    setError('Invalid PIN. Please try again.');
+                }
+            };
+
+            return (
+                <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-gray-100 px-4">
+                    <div className="bg-white p-8 rounded-lg shadow-lg max-w-sm w-full">
+                        <div className="text-center mb-6">
+                            <Shield className="h-12 w-12 text-[#002147] mx-auto mb-2" />
+                            <h2 className="text-2xl font-bold text-[#002147]">Admin Portal</h2>
+                            <p className="text-gray-500 text-sm">Restricted Access</p>
+                        </div>
+                        <form onSubmit={handleLogin} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Security PIN</label>
+                                <input 
+                                    type="password" 
+                                    autoFocus
+                                    className="w-full border border-gray-300 p-2 rounded text-center text-xl tracking-widest focus:ring-2 focus:ring-[#002147] outline-none"
+                                    placeholder="••••"
+                                    maxLength={4}
+                                    value={pin}
+                                    onChange={(e) => setPin(e.target.value)}
+                                />
+                            </div>
+                            {error && <p className="text-red-500 text-sm text-center">{error}</p>}
+                            <button type="submit" className="w-full bg-[#002147] text-white font-bold py-2 rounded hover:bg-blue-900 transition">
+                                Access Dashboard
+                            </button>
+                            <div className="text-center mt-4">
+                                <p className="text-xs text-gray-400">Hint: Use PIN 1234</p>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        // --- Component: Admin Dashboard (History & Details) ---
+        function AdminDashboard({ showNotification, setView, user }) {
+            const [students, setStudents] = useState([]);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => {
+                // If user is not logged in (even anonymously), don't fetch
+                if (!user) return;
+
+                const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'students'));
+                
+                const unsubscribe = onSnapshot(q, 
+                    (snapshot) => {
+                        const studentList = snapshot.docs.map(doc => ({
+                            id: doc.id,
+                            ...doc.data()
+                        }));
+                        // Sort in memory (client-side)
+                        studentList.sort((a, b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0));
+                        setStudents(studentList);
+                        setLoading(false);
+                    },
+                    (error) => {
+                        console.error("Error fetching students:", error);
+                        setLoading(false);
+                    }
+                );
+
+                return () => unsubscribe();
+            }, [user]);
+
+            const handleDelete = async (id) => {
+                if(!window.confirm("Kya aap waqai is student ko delete karna chahte hain?")) return;
+                
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', id));
+                    showNotification("Record delete ho gaya hai.");
+                } catch (err) {
+                    console.error("Delete failed:", err);
+                    showNotification("Delete nahi ho saka. Dobara koshish karein.", "error");
+                }
+            };
+
+            const filteredStudents = students.filter(s => 
+                (s.fullName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (s.cnic || '').includes(searchTerm)
+            );
+
+            return (
+                <div className="bg-gray-100 min-h-[calc(100vh-64px)] p-4 md:p-8">
+                    <div className="max-w-6xl mx-auto">
+                        <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                            <div>
+                                <h1 className="text-2xl font-bold text-[#002147] flex items-center gap-2">
+                                    <Table /> Student Database
+                                </h1>
+                                <p className="text-gray-500 text-sm">Total Applications: {students.length}</p>
+                            </div>
+                            <div className="flex gap-2 w-full md:w-auto">
+                                <div className="relative flex-grow">
+                                    <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
+                                    <input 
+                                        type="text" 
+                                        placeholder="Search name or CNIC..." 
+                                        className="pl-10 pr-4 py-2 border rounded-md w-full md:w-64 focus:ring-1 focus:ring-[#002147] outline-none"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                </div>
+                                <button
+                                    onClick={() => setView('admin-register')}
+                                    className="flex items-center gap-2 bg-[#D4AF37] text-[#002147] font-bold px-4 py-2 rounded hover:bg-yellow-500 transition"
+                                >
+                                    <UserPlus size={18} /> Add New Student
+                                </button>
+                                <button 
+                                    onClick={() => setView('home')} 
+                                    className="flex items-center gap-2 bg-red-100 text-red-700 px-4 py-2 rounded hover:bg-red-200 transition"
+                                >
+                                    <LogOut size={18} /> Exit
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow overflow-hidden">
+                            {loading ? (
+                                <div className="p-8 text-center text-gray-500">Loading student records...</div>
+                            ) : filteredStudents.length === 0 ? (
+                                <div className="p-8 text-center text-gray-500">No student records found.</div>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500 font-semibold">
+                                                <th className="p-4">Name / Father Name</th>
+                                                <th className="p-4">Program</th>
+                                                <th className="p-4">Matric Marks</th>
+                                                <th className="p-4">Contact</th>
+                                                <th className="p-4">Submitted</th>
+                                                <th className="p-4 text-center">Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-100 text-sm">
+                                            {filteredStudents.map((student) => (
+                                                <tr key={student.id} className="hover:bg-gray-50 transition">
+                                                    <td className="p-4">
+                                                        <div className="font-medium text-[#002147]">{student.fullName}</div>
+                                                        <div className="text-xs text-gray-500">{student.fatherName}</div>
+                                                    </td>
+                                                    <td className="p-4">
+                                                        <span className="bg-blue-100 text-blue-800 py-1 px-2 rounded-full text-xs font-medium">
+                                                            {student.program}
+                                                        </span>
+                                                    </td>
+                                                    <td className="p-4 font-mono">{student.matricMarks}</td>
+                                                    <td className="p-4">
+                                                        <div>{student.phone}</div>
+                                                        <div className="text-xs text-gray-400">{student.cnic}</div>
+                                                    </td>
+                                                    <td className="p-4 text-gray-500">
+                                                        {student.submittedAt ? new Date(student.submittedAt.seconds * 1000).toLocaleDateString() : 'Just now'}
+                                                    </td>
+                                                    <td className="p-4 text-center">
+                                                        <button 
+                                                            onClick={() => handleDelete(student.id)}
+                                                            className="text-red-500 hover:text-red-700 p-2 hover:bg-red-50 rounded-full transition"
+                                                            title="Delete Record"
+                                                        >
+                                                            <Trash2 size={18} />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render the app
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
+
